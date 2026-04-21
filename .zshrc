@@ -15,11 +15,11 @@ export ANDROID_HOME=$HOME/Library/Android/sdk
 typeset -U path
 path=(
     $HOME/.codeium/windsurf/bin
-    $ANDROID_HOME/emulator
-    $ANDROID_HOME/platform-tools
     $HOME/.pub-cache/bin
     $path
 )
+[[ -d "$ANDROID_HOME/emulator" ]] && path=($ANDROID_HOME/emulator $path)
+[[ -d "$ANDROID_HOME/platform-tools" ]] && path=($ANDROID_HOME/platform-tools $path)
 
 # --- Zap Plugin Management ---
 if [[ -f "${XDG_DATA_HOME:-$HOME/.local/share}/zap/zap.zsh" ]]; then

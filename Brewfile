@@ -1,0 +1,18 @@
+# Prompt
+brew "starship"
+
+# CLI utilities used in .zshrc
+brew "eza"
+brew "bat"
+brew "fzf"
+brew "zoxide"
+
+# Version managers used in .zshrc
+brew "fnm"
+brew "rbenv"
+
+# Dotfile management
+brew "stow"
+
+# Terminal
+cask "ghostty"
