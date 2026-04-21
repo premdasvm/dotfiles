@@ -1,0 +1,11 @@
+auto-update = check
+cursor-color = #4078f2
+
+theme = "Github Dark"
+
+background-opacity = 0.8
+background-blur-radius = 32
+
+window-padding-color = extend-always
+window-padding-x = 5
+window-padding-y = 1

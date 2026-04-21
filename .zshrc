@@ -1,0 +1,138 @@
+# --- Environment Variables ---
+export STARSHIP_CONFIG=$HOME/.config/starship.toml
+export EDITOR='nano'
+export HOMEBREW_NO_AUTO_UPDATE=1
+export HOMEBREW_NO_ANALYTICS=1
+
+# Java (resolved dynamically — skipped if JDK 17 not installed)
+if /usr/libexec/java_home -v 17 &>/dev/null; then
+    export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+fi
+
+export ANDROID_HOME=$HOME/Library/Android/sdk
+
+# --- PATH ---
+typeset -U path
+path=(
+    $HOME/.codeium/windsurf/bin
+    $ANDROID_HOME/emulator
+    $ANDROID_HOME/platform-tools
+    $HOME/.pub-cache/bin
+    $path
+)
+
+# --- Zap Plugin Management ---
+if [[ -f "${XDG_DATA_HOME:-$HOME/.local/share}/zap/zap.zsh" ]]; then
+    source "${XDG_DATA_HOME:-$HOME/.local/share}/zap/zap.zsh"
+
+    # Core utilities
+    plug "wintermi/zsh-brew"
+
+    # fzf
+    plug "zap-zsh/fzf"
+    plug "Aloxaf/fzf-tab"
+
+    # Autosuggestions and syntax highlighting
+    plug "zsh-users/zsh-autosuggestions"
+    plug "zsh-users/zsh-syntax-highlighting"
+
+    # History and navigation
+    plug "zsh-users/zsh-history-substring-search"
+else
+    echo "Zap is not installed. Please install it for Zsh plugin management."
+fi
+
+# --- Completion System (cached — refresh once per day) ---
+autoload -Uz compinit
+ZCOMPDUMP="${ZDOTDIR:-$HOME}/.zcompdump"
+if [[ -n "$ZCOMPDUMP"(#qN.mh+24) ]]; then
+    compinit -d "$ZCOMPDUMP"
+else
+    compinit -C -d "$ZCOMPDUMP"
+fi
+
+# --- History ---
+HISTSIZE=5000
+HISTFILE=~/.zsh_history
+SAVEHIST=$HISTSIZE
+setopt appendhistory
+setopt sharehistory
+setopt hist_ignore_space
+setopt hist_ignore_all_dups
+setopt hist_save_no_dups
+setopt extended_history
+
+# --- Misc ergonomics ---
+setopt auto_cd
+
+# --- Completion Styling ---
+zstyle ':completion:*' menu select
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS} # Colorize completion matches
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}' # Case-insensitive matching
+zstyle ':fzf-tab:complete:*' fzf-preview 'ls --color $realpath'
+zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza --icons --color=always $realpath'
+
+# --- zsh-history-substring-search Configuration ---
+bindkey '^[[A' history-substring-search-up    # Up arrow
+bindkey '^[[B' history-substring-search-down  # Down arrow
+
+# --- rbenv (Ruby Version Management) ---
+if command -v rbenv &>/dev/null; then
+    eval "$(rbenv init - zsh)"
+fi
+
+# --- zoxide (Directory Navigation) ---
+if command -v zoxide &>/dev/null; then
+    eval "$(zoxide init zsh)"
+    alias cd="z"
+    alias cdi="zi"
+else
+    echo "zoxide is not installed. Please install it for directory navigation."
+fi
+
+# --- fnm (Node.js Version Management) ---
+if command -v fnm &>/dev/null; then
+    eval "$(fnm env --use-on-cd)" # Initialize fnm with auto-switching
+else
+    echo "fnm is not installed. Please install it for Node.js version management."
+fi
+
+# --- Starship Prompt ---
+if command -v starship &>/dev/null; then
+    eval "$(starship init zsh)" # Initialize Starship manually
+else
+    echo "Starship is not installed. Please install it for the prompt."
+fi
+
+# --- Aliases ---
+alias cat="bat --paging=never"
+alias catc="bat --paging=never --style=plain"
+alias rmf="rm -rfI"
+
+ws() { open "${1:-.}" -a "Windsurf" }
+
+wind() {
+    if [ $# -eq 0 ]; then
+        windsurf .
+    else
+        windsurf "$@"
+    fi
+}
+
+# --- eza (Better `ls`) ---
+if command -v eza &>/dev/null; then
+    alias l="eza --icons --group-directories-first"
+    alias ls="eza -a --icons --color=always --group-directories-first"
+    alias ll="eza -lg --icons --group-directories-first"
+    alias la="eza -lag --icons --group-directories-first"
+    alias lt1="eza -lTg --level=1 --icons --group-directories-first"
+    alias lt2="eza -lTg --level=2 --icons --group-directories-first"
+    alias lt3="eza -lTg --level=3 --icons --group-directories-first"
+    alias lta="eza -lTag --icons --group-directories-first"
+    alias lta1="eza -lTag --level=1 --icons --group-directories-first"
+    alias lta2="eza -lTag --level=2 --icons --group-directories-first"
+    alias lta3="eza -lTag --level=3 --icons --group-directories-first"
+else
+    echo "eza is not installed. Please install it for better 'ls' functionality."
+fi
