@@ -105,20 +105,8 @@ else
     echo "Starship is not installed. Please install it for the prompt."
 fi
 
-# --- Aliases ---
-alias cat="bat --paging=never"
-alias catc="bat --paging=never --style=plain"
-alias rmf="rm -rfI"
-
-ws() { open "${1:-.}" -a "Windsurf" }
-
-wind() {
-    if [ $# -eq 0 ]; then
-        windsurf .
-    else
-        windsurf "$@"
-    fi
-}
+# --- Aliases & Functions ---
+[[ -f "$HOME/.config/zsh/aliases.zsh" ]] && source "$HOME/.config/zsh/aliases.zsh"
 
 # --- eza (Better `ls`) ---
 if command -v eza &>/dev/null; then
