@@ -2,6 +2,7 @@ auto-update = check
 cursor-color = #4078f2
 
 theme = "Github Dark"
+font-family = "JetBrainsMono Nerd Font"
 
 background-opacity = 0.8
 background-blur-radius = 32

@@ -93,7 +93,7 @@ fi
 
 # --- fnm (Node.js Version Management) ---
 if command -v fnm &>/dev/null; then
-    eval "$(fnm env --use-on-cd)" # Initialize fnm with auto-switching
+    eval "$(fnm env --use-on-cd --shell zsh)" # Initialize fnm with auto-switching
 else
     echo "fnm is not installed. Please install it for Node.js version management."
 fi
@@ -124,3 +124,14 @@ if command -v eza &>/dev/null; then
 else
     echo "eza is not installed. Please install it for better 'ls' functionality."
 fi
+export PATH="$HOME/.local/bin:$PATH"
+
+# bun completions
+[ -s "/Users/prem/.bun/_bun" ] && source "/Users/prem/.bun/_bun"
+
+# bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
+# Pi
+export PATH="/Users/prem/.local/share/fnm/node-versions/v24.15.0/installation/bin:$PATH"
