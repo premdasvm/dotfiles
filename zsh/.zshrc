@@ -98,6 +98,13 @@ else
     echo "zoxide is not installed. Please install it for directory navigation."
 fi
 
+# --- Atuin (searchable shell history; Ctrl-R) ---
+# Up arrow stays with zsh-history-substring-search. Loaded after Zap so it
+# takes Ctrl-R over from fzf.
+if command -v atuin &>/dev/null; then
+    eval "$(atuin init zsh --disable-up-arrow)"
+fi
+
 # --- fnm (Node.js Version Management) ---
 if command -v fnm &>/dev/null; then
     eval "$(fnm env --use-on-cd --shell zsh)" # Initialize fnm with auto-switching

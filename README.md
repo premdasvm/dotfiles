@@ -9,6 +9,7 @@ My personal dotfiles for macOS, managed with [GNU Stow](https://www.gnu.org/soft
 | `zsh/`                   | Zsh shell config — plugins, aliases, history, completions         |
 | `starship/`              | [Starship](https://starship.rs) prompt with Nerd Font icons       |
 | `ghostty/`               | [Ghostty](https://ghostty.org) terminal — Github Dark theme, blur |
+| `atuin/`                 | [Atuin](https://atuin.sh) shell history on Ctrl-R, local only, credential filter |
 | `bin/`                   | `dots` helper for status, sync, adding configs, health checks     |
 
 ## Tools & packages
@@ -27,6 +28,7 @@ My personal dotfiles for macOS, managed with [GNU Stow](https://www.gnu.org/soft
 - [bat](https://github.com/sharkdp/bat) — better `cat`
 - [fzf](https://github.com/junegunn/fzf) — fuzzy finder
 - [zoxide](https://github.com/ajeetdsouza/zoxide) — smarter `cd`
+- [atuin](https://atuin.sh) — searchable shell history (Ctrl-R)
 - [starship](https://starship.rs) — cross-shell prompt
 
 **Version managers**
@@ -58,6 +60,7 @@ Each top-level folder is a stow package, mirroring `$HOME`:
 zsh/       .zshrc, .config/zsh/*.zsh
 starship/  .config/starship.toml
 ghostty/   .config/ghostty/config
+atuin/     .atuin/config.toml
 bin/       .local/bin/dots
 ```
 

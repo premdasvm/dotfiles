@@ -1,0 +1,17 @@
+# Atuin shell history. Only settings that differ from the built-in defaults are here.
+# Every option: `atuin default-config`, or https://docs.atuin.sh/configuration/config/
+#
+# Local only: history stays in ~/.atuin/data on this Mac (not in this repo).
+# To sync between machines later, run `atuin register` and back up `atuin key`.
+
+# Run the selected command on Enter (Tab puts it on the prompt to edit first).
+enter_accept = true
+
+# Homebrew handles updates.
+update_check = false
+
+# Never record commands that put a credential in an environment variable.
+# (secrets_filter, on by default, already drops known token formats.)
+history_filter = [
+  "(?i)^\\s*export\\s+\\w*(token|secret|passw(or)?d|api_?key|access_?key)\\w*=",
+]

@@ -6,6 +6,7 @@ brew "eza"
 brew "bat"
 brew "fzf"
 brew "zoxide"
+brew "atuin"
 
 # Version managers used in .zshrc
 brew "fnm"
