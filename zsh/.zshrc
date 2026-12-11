@@ -122,22 +122,8 @@ fi
 # --- Aliases & Functions ---
 [[ -f "$HOME/.config/zsh/aliases.zsh" ]] && source "$HOME/.config/zsh/aliases.zsh"
 
-# --- eza (Better `ls`) ---
-if command -v eza &>/dev/null; then
-    alias l="eza --icons --group-directories-first"
-    alias ls="eza -a --icons --color=always --group-directories-first"
-    alias ll="eza -lg --icons --group-directories-first"
-    alias la="eza -lag --icons --group-directories-first"
-    alias lt1="eza -lTg --level=1 --icons --group-directories-first"
-    alias lt2="eza -lTg --level=2 --icons --group-directories-first"
-    alias lt3="eza -lTg --level=3 --icons --group-directories-first"
-    alias lta="eza -lTag --icons --group-directories-first"
-    alias lta1="eza -lTag --level=1 --icons --group-directories-first"
-    alias lta2="eza -lTag --level=2 --icons --group-directories-first"
-    alias lta3="eza -lTag --level=3 --icons --group-directories-first"
-else
-    echo "eza is not installed. Please install it for better 'ls' functionality."
-fi
+# --- eza listings (l, la, ll, lla, lt, lta, lx): see ~/.config/zsh/eza.zsh ---
+[[ -f "$HOME/.config/zsh/eza.zsh" ]] && source "$HOME/.config/zsh/eza.zsh"
 export PATH="$HOME/.local/bin:$PATH"
 
 # bun completions
