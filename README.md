@@ -1,14 +1,15 @@
 # dotfiles
 
-My personal dotfiles for macOS, managed with [chezmoi](https://www.chezmoi.io).
+My personal dotfiles for macOS, managed with [GNU Stow](https://www.gnu.org/software/stow/) and kept in sync with GitHub automatically.
 
 ## What's included
 
-| Config                   | Description                                                       |
+| Package                  | Description                                                       |
 | ------------------------ | ----------------------------------------------------------------- |
-| `.zshrc`                 | Zsh shell config — plugins, aliases, history, completions         |
-| `.config/starship.toml`  | [Starship](https://starship.rs) prompt with Nerd Font icons       |
-| `.config/ghostty/config` | [Ghostty](https://ghostty.org) terminal — Github Dark theme, blur |
+| `zsh/`                   | Zsh shell config — plugins, aliases, history, completions         |
+| `starship/`              | [Starship](https://starship.rs) prompt with Nerd Font icons       |
+| `ghostty/`               | [Ghostty](https://ghostty.org) terminal — Github Dark theme, blur |
+| `bin/`                   | `dots` helper for status, sync, adding configs, health checks     |
 
 ## Tools & packages
 
@@ -36,28 +37,50 @@ My personal dotfiles for macOS, managed with [chezmoi](https://www.chezmoi.io).
 ## Setup on a new machine
 
 ```zsh
-sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply premdasvm
+git clone https://github.com/premdasvm/dotfiles ~/dotfiles
+~/dotfiles/install.sh
 ```
 
-This clones the repo to `~/.local/share/chezmoi`, copies the dotfiles into `$HOME`, and runs the scripts in `home/.chezmoiscripts/`:
+`install.sh` is safe to run again. It:
 
-- install Homebrew if it's missing
-- `brew bundle` from `home/Brewfile`, again whenever the Brewfile changes
-- install Zap if it's missing
+1. installs Homebrew if missing, then everything in `Brewfile`
+2. installs Zap if missing
+3. backs up any real files that would block a link to `~/.dotfiles-backup/<date>/`
+4. stows every package
+5. turns on the gitleaks secret scan for commits
+6. starts the background sync (skip with `--no-agent`)
 
 ## Layout
 
-`.chezmoiroot` points chezmoi at `home/`, so only files under `home/` end up in `$HOME`. Names use chezmoi's prefixes: `dot_zshrc` becomes `~/.zshrc`, `dot_config/` becomes `~/.config/`.
+Each top-level folder is a stow package, mirroring `$HOME`:
 
-## Day-to-day
+```
+zsh/       .zshrc, .config/zsh/*.zsh
+starship/  .config/starship.toml
+ghostty/   .config/ghostty/config
+bin/       .local/bin/dots
+```
 
-Files in `$HOME` are copies, not symlinks. Changes go through chezmoi:
+`.stowrc` sets `--target=~ --no-folding`, so `cd ~/dotfiles && stow zsh` just works and folders like `~/.config/zsh` stay real folders. Repo files (`README.md`, `Brewfile`, `install.sh`) are not packages and never get linked.
 
-| To | Run |
+## Day-to-day: `dots`
+
+Files in `$HOME` are links into this repo, so edit them in place as usual.
+
+| Command | What it does |
 | --- | --- |
-| Edit a dotfile | `chezmoi edit ~/.zshrc`, then `chezmoi apply` |
-| Save a file edited directly in `$HOME` | `chezmoi re-add` |
-| Start tracking a new file | `chezmoi add ~/.config/foo/config` |
-| See what would change | `chezmoi diff` |
-| Pull and apply updates | `chezmoi update` |
-| Commit and push | `chezmoi cd`, then `git commit` and `git push` |
+| `dots` / `dots status` | What changed and isn't pushed yet |
+| `dots sync` | Secret-scan, commit, `pull --rebase`, push |
+| `dots add <path> <package>` | Start tracking a config: moves it into the package and links it back |
+| `dots restow [package...]` | Re-link packages (all by default) |
+| `dots doctor` | Find files that aren't linked, were replaced by an app, or broken links |
+| `dots agent install\|uninstall\|status` | Background sync on or off |
+
+The background agent (launchd, `local.dotfiles.sync`) runs `dots sync` every 15 minutes and at login. The log is at `~/Library/Logs/dotfiles-sync.log`. Problems show up as macOS notifications.
+
+## Secrets
+
+This repo is public.
+
+- Put secrets and machine-only settings in `~/.zshrc.local`. `.zshrc` sources it, and it lives outside the repo.
+- Every commit, automatic or manual, runs `gitleaks` through `.githooks/pre-commit`. If it finds something, the commit is refused and the sync stops with a notification.

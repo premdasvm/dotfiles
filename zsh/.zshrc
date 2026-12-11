@@ -134,22 +134,25 @@ fi
 export PATH="$HOME/.local/bin:$PATH"
 
 # bun completions
-[ -s "/Users/prem/.bun/_bun" ] && source "/Users/prem/.bun/_bun"
+[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
 
 # bun
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
-# Pi
-export PATH="/Users/prem/.local/share/fnm/node-versions/v24.15.0/installation/bin:$PATH"
+# Pi (pinned to one Node version: update this when fnm switches the default)
+export PATH="$HOME/.local/share/fnm/node-versions/v24.15.0/installation/bin:$PATH"
 
 # Hutch
-export PATH='/Users/prem/.hutch/bin':"$PATH"
+export PATH="$HOME/.hutch/bin:$PATH"
 
 # >>> localcan >>>
-export PATH="/Users/prem/.localcan/bin:$PATH"
+export PATH="$HOME/.localcan/bin:$PATH"
 # <<< localcan <<<
 
 
 # Added by Antigravity CLI installer
-export PATH="/Users/prem/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
+
+# --- Machine-local settings and secrets (git-ignored, never committed) ---
+[[ -f "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"

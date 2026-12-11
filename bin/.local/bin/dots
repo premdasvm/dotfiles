@@ -1,0 +1,274 @@
+#!/bin/zsh
+# dots: manage the stow-based dotfiles repo and keep it synced to GitHub.
+#
+#   dots status                    what changed and isn't pushed yet
+#   dots sync                      secret-scan, commit, pull --rebase, push
+#   dots add <path> <package>      move a config into a package and link it back
+#   dots restow [package...]       re-link packages (all by default)
+#   dots doctor                    find unlinked, replaced or broken links
+#   dots agent install|uninstall|status   background sync every 15 minutes
+#
+# The repo is public: every commit goes through the gitleaks pre-commit hook.
+
+emulate -L zsh
+setopt err_return no_unset pipe_fail extended_glob
+
+DOTFILES=${DOTFILES:-$HOME/dotfiles}
+AGENT_LABEL=local.dotfiles.sync
+AGENT_PLIST=$HOME/Library/LaunchAgents/$AGENT_LABEL.plist
+LOG_FILE=$HOME/Library/Logs/dotfiles-sync.log
+SYNC_INTERVAL=900   # seconds
+
+# launchd starts with a minimal PATH; make Homebrew tools (stow, gitleaks) visible.
+path=(/opt/homebrew/bin /usr/local/bin $path)
+
+# ---------- helpers ----------
+
+is_tty() { [[ -t 1 ]] }
+
+log() {
+  if is_tty; then
+    print -r -- "$*"
+  else
+    print -r -- "$(date '+%Y-%m-%d %H:%M:%S') $*"
+  fi
+}
+
+die() { log "error: $*" >&2; return 1 }
+
+notify() {
+  # macOS notification, so problems during a background sync aren't silent.
+  local msg=${1//\"/\\\"}
+  osascript -e "display notification \"$msg\" with title \"dotfiles\"" >/dev/null 2>&1 || true
+}
+
+packages() {
+  # Every top-level directory that doesn't start with a dot is a stow package.
+  local d
+  for d in $DOTFILES/*(/N); do print -r -- ${d:t}; done
+}
+
+machine() { scutil --get ComputerName 2>/dev/null || hostname -s }
+
+in_repo() { cd $DOTFILES || die "no repo at $DOTFILES" }
+
+# ---------- commands ----------
+
+cmd_status() {
+  in_repo
+  local branch=$(git rev-parse --abbrev-ref HEAD)
+  git fetch -q 2>/dev/null || log "(offline: remote state may be stale)"
+  local ahead=$(git rev-list --count @{u}..HEAD 2>/dev/null || print 0)
+  local behind=$(git rev-list --count HEAD..@{u} 2>/dev/null || print 0)
+  log "repo:    $DOTFILES ($branch, $ahead ahead, $behind behind)"
+  local changes=$(git status --short)
+  if [[ -n $changes ]]; then
+    log "changes:"
+    print -r -- "$changes" | sed 's/^/  /'
+  else
+    log "changes: none"
+  fi
+  if launchctl print gui/$UID/$AGENT_LABEL >/dev/null 2>&1; then
+    log "agent:   on, syncing every $((SYNC_INTERVAL / 60)) min (log: $LOG_FILE)"
+  else
+    log "agent:   off (dots agent install)"
+  fi
+}
+
+cmd_sync() {
+  in_repo
+
+  # One sync at a time (launchd and a manual run can overlap).
+  local lock=$DOTFILES/.git/dots-sync.lock
+  if ! mkdir $lock 2>/dev/null; then
+    log "sync already running; skipping"
+    return 0
+  fi
+  trap "rmdir ${(q)lock} 2>/dev/null" EXIT INT TERM
+
+  if [[ -d .git/rebase-merge || -d .git/rebase-apply || -f .git/MERGE_HEAD ]]; then
+    notify "Sync paused: a rebase or merge is in progress in ~/dotfiles."
+    die "rebase/merge in progress; finish it first"
+  fi
+
+  git add -A
+  if ! git diff --cached --quiet; then
+    local files=(${(f)"$(git diff --cached --name-only)"})
+    local summary=${(j:, :)files[1,5]}
+    (( $#files > 5 )) && summary+=" and $(( $#files - 5 )) more"
+    # The pre-commit hook runs gitleaks; a finding makes this commit fail.
+    if ! git commit -q -m "sync($(machine)): $summary" 2>&1 | sed 's/^/  /'; then
+      git reset -q
+      notify "Sync blocked: possible secret in $summary. Run 'dots sync' to see it."
+      die "commit refused (gitleaks found a possible secret, or the hook failed)"
+    fi
+    log "committed: $summary"
+  fi
+
+  if ! git fetch -q 2>/dev/null; then
+    log "offline; will push on a later sync"
+    return 0
+  fi
+
+  if [[ $(git rev-list --count HEAD..@{u}) -gt 0 ]]; then
+    if ! git pull -q --rebase 2>/dev/null; then
+      git rebase --abort 2>/dev/null || true
+      notify "Sync stopped: your changes conflict with GitHub. Run 'dots sync' in a terminal."
+      die "pull --rebase hit a conflict; rebase aborted, nothing pushed"
+    fi
+    log "pulled remote changes"
+  fi
+
+  if [[ $(git rev-list --count @{u}..HEAD) -gt 0 ]]; then
+    if ! git push -q 2>/dev/null; then
+      notify "Sync: push to GitHub failed. Run 'dots sync' in a terminal."
+      die "push failed"
+    fi
+    log "pushed"
+  elif is_tty; then
+    log "up to date"
+  fi
+}
+
+cmd_add() {
+  (( $# == 2 )) || die "usage: dots add <path> <package>"
+  local src=${1:a} pkg=$2
+  [[ $src == $HOME/* ]] || die "$1 is not inside $HOME"
+  [[ -e $src ]] || die "$1 does not exist"
+  [[ -L $src ]] && die "$1 is already a symlink (managed already?)"
+  [[ $pkg != .* && $pkg != */* ]] || die "bad package name: $pkg"
+
+  local rel=${src#$HOME/}
+  local dest=$DOTFILES/$pkg/$rel
+  [[ -e $dest ]] && die "$dest already exists in the repo"
+
+  mkdir -p ${dest:h}
+  mv $src $dest
+  in_repo
+  if ! stow $pkg; then
+    mv $dest $src
+    die "stow failed; moved $rel back"
+  fi
+  log "added ~/$rel to package '$pkg' (now a link into the repo)"
+}
+
+cmd_restow() {
+  in_repo
+  local pkgs=($@)
+  (( $#pkgs )) || pkgs=($(packages))
+  stow --restow $pkgs
+  log "restowed: ${(j: :)pkgs}"
+}
+
+cmd_doctor() {
+  in_repo
+  local problems=0 pkg f rel target
+
+  for pkg in $(packages); do
+    for f in $DOTFILES/$pkg/**/*(.DN); do
+      [[ ${f:t} == .DS_Store ]] && continue
+      rel=${f#$DOTFILES/$pkg/}
+      target=$HOME/$rel
+      if [[ -L $target ]]; then
+        [[ ${target:A} == ${f:A} ]] && continue
+        log "WRONG LINK  ~/$rel -> $(readlink $target)"
+      elif [[ -e $target ]]; then
+        # Usually an app or installer rewrote the file in place of the link.
+        log "NOT LINKED  ~/$rel is a real file. Compare, then: cd ~/dotfiles && stow --adopt $pkg && git diff"
+      else
+        log "MISSING     ~/$rel. Fix: dots restow $pkg"
+      fi
+      (( problems++ ))
+    done
+  done
+
+  local link
+  for link in $HOME/.*(@N) $HOME/.config/**/*(@N) $HOME/.local/bin/*(@N); do
+    if [[ $(readlink $link) == *dotfiles* && ! -e $link ]]; then
+      log "BROKEN      ${link/#$HOME/~} -> $(readlink $link)"
+      (( problems++ ))
+    fi
+  done
+
+  [[ $(git config core.hooksPath) == .githooks ]] \
+    || { log "HOOKS       secret scan off. Fix: git -C ~/dotfiles config core.hooksPath .githooks"; (( problems++ )); }
+  command -v gitleaks >/dev/null \
+    || { log "GITLEAKS    not installed. Fix: brew install gitleaks"; (( problems++ )); }
+  launchctl print gui/$UID/$AGENT_LABEL >/dev/null 2>&1 \
+    || { log "AGENT       background sync off. Fix: dots agent install"; (( problems++ )); }
+
+  if (( problems )); then
+    log "$problems problem(s) found"
+    return 1
+  fi
+  log "all good"
+}
+
+cmd_agent() {
+  case ${1:-status} in
+    install)
+      mkdir -p ${AGENT_PLIST:h} ${LOG_FILE:h}
+      cat > $AGENT_PLIST <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$AGENT_LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$HOME/.local/bin/dots</string>
+    <string>sync</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>DOTFILES</key><string>$DOTFILES</string>
+  </dict>
+  <key>StartInterval</key><integer>$SYNC_INTERVAL</integer>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>StandardOutPath</key><string>$LOG_FILE</string>
+  <key>StandardErrorPath</key><string>$LOG_FILE</string>
+</dict>
+</plist>
+EOF
+      launchctl bootout gui/$UID/$AGENT_LABEL 2>/dev/null || true
+      launchctl bootstrap gui/$UID $AGENT_PLIST
+      log "agent installed: syncing every $((SYNC_INTERVAL / 60)) min, log at $LOG_FILE"
+      ;;
+    uninstall)
+      launchctl bootout gui/$UID/$AGENT_LABEL 2>/dev/null || true
+      rm -f $AGENT_PLIST
+      log "agent removed"
+      ;;
+    status)
+      if launchctl print gui/$UID/$AGENT_LABEL >/dev/null 2>&1; then
+        log "agent on. Last log lines:"
+        tail -n 5 $LOG_FILE 2>/dev/null | sed 's/^/  /'
+      else
+        log "agent off"
+      fi
+      ;;
+    *) die "usage: dots agent install|uninstall|status" ;;
+  esac
+}
+
+usage() {
+  sed -n '2,10p' ${0:A} | sed 's/^# \{0,1\}//'
+}
+
+main() {
+  local cmd=${1:-status}
+  (( $# )) && shift
+  case $cmd in
+    status|st) cmd_status "$@" ;;
+    sync|s)    cmd_sync "$@" ;;
+    add)       cmd_add "$@" ;;
+    restow)    cmd_restow "$@" ;;
+    doctor)    cmd_doctor "$@" ;;
+    agent)     cmd_agent "$@" ;;
+    -h|--help|help) usage ;;
+    *) usage; return 1 ;;
+  esac
+}
+
+main "$@"
