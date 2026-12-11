@@ -12,7 +12,6 @@ brew "fnm"
 brew "rbenv"
 
 # Dotfile management
-brew "stow"
 
 # Terminal
 cask "ghostty"

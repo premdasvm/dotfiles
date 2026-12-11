@@ -1,6 +1,6 @@
 # dotfiles
 
-My personal dotfiles for macOS, managed with [GNU Stow](https://www.gnu.org/software/stow/).
+My personal dotfiles for macOS, managed with [chezmoi](https://www.chezmoi.io).
 
 ## What's included
 
@@ -36,16 +36,28 @@ My personal dotfiles for macOS, managed with [GNU Stow](https://www.gnu.org/soft
 ## Setup on a new machine
 
 ```zsh
-git clone https://github.com/premdasvm/dotfiles ~/dotfiles
-~/dotfiles/install.sh
+sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply premdasvm
 ```
 
-`install.sh` will install Homebrew (if missing), Stow, Zap, then symlink everything into `$HOME`.
+This clones the repo to `~/.local/share/chezmoi`, copies the dotfiles into `$HOME`, and runs the scripts in `home/.chezmoiscripts/`:
 
-## Adding new configs
+- install Homebrew if it's missing
+- `brew bundle` from `home/Brewfile`, again whenever the Brewfile changes
+- install Zap if it's missing
 
-Drop files mirroring the `$HOME` structure, then re-run stow:
+## Layout
 
-```zsh
-stow --target="$HOME" --dir="$HOME/dotfiles" --restow .
-```
+`.chezmoiroot` points chezmoi at `home/`, so only files under `home/` end up in `$HOME`. Names use chezmoi's prefixes: `dot_zshrc` becomes `~/.zshrc`, `dot_config/` becomes `~/.config/`.
+
+## Day-to-day
+
+Files in `$HOME` are copies, not symlinks. Changes go through chezmoi:
+
+| To | Run |
+| --- | --- |
+| Edit a dotfile | `chezmoi edit ~/.zshrc`, then `chezmoi apply` |
+| Save a file edited directly in `$HOME` | `chezmoi re-add` |
+| Start tracking a new file | `chezmoi add ~/.config/foo/config` |
+| See what would change | `chezmoi diff` |
+| Pull and apply updates | `chezmoi update` |
+| Commit and push | `chezmoi cd`, then `git commit` and `git push` |
