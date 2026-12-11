@@ -43,6 +43,8 @@ else
 fi
 
 # --- Completion System (cached — refresh once per day) ---
+# Extra completion definitions from `brew install zsh-completions` (must precede compinit)
+[[ -d /opt/homebrew/share/zsh-completions ]] && fpath=(/opt/homebrew/share/zsh-completions $fpath)
 autoload -Uz compinit
 ZCOMPDUMP="${ZDOTDIR:-$HOME}/.zcompdump"
 if [[ -n "$ZCOMPDUMP"(#qN.mh+24) ]]; then
@@ -50,6 +52,9 @@ if [[ -n "$ZCOMPDUMP"(#qN.mh+24) ]]; then
 else
     compinit -C -d "$ZCOMPDUMP"
 fi
+
+# Auto-generate completions for CLIs that can print their own
+[[ -f "$HOME/.config/zsh/auto-completions.zsh" ]] && source "$HOME/.config/zsh/auto-completions.zsh"
 
 # --- History ---
 HISTSIZE=5000
@@ -68,6 +73,8 @@ setopt auto_cd
 # --- Completion Styling ---
 zstyle ':completion:*' menu select
 zstyle ':completion:*' group-name ''
+zstyle ':completion:*' completer _extensions _complete _approximate # Fix typos when no exact match
+zstyle ':completion:*:approximate:*' max-errors 2 numeric
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS} # Colorize completion matches
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}' # Case-insensitive matching
 zstyle ':fzf-tab:complete:*' fzf-preview 'ls --color $realpath'
@@ -135,3 +142,14 @@ export PATH="$BUN_INSTALL/bin:$PATH"
 
 # Pi
 export PATH="/Users/prem/.local/share/fnm/node-versions/v24.15.0/installation/bin:$PATH"
+
+# Hutch
+export PATH='/Users/prem/.hutch/bin':"$PATH"
+
+# >>> localcan >>>
+export PATH="/Users/prem/.localcan/bin:$PATH"
+# <<< localcan <<<
+
+
+# Added by Antigravity CLI installer
+export PATH="/Users/prem/.local/bin:$PATH"
