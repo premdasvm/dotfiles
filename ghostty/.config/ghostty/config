@@ -10,3 +10,6 @@ background-blur-radius = 32
 window-padding-color = extend-always
 window-padding-x = 5
 window-padding-y = 1
+
+# Starfield background shader (Ghostty only; Rex doesn't load custom shaders)
+custom-shader = ~/.config/ghostty/shaders/space.glsl
