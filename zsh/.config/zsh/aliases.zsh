@@ -3,6 +3,30 @@ alias cat="bat --paging=never"
 alias catc="bat --paging=never --style=plain"
 alias rmf="rm -rfI"
 
+# --- Git ---
+alias gc="git commit -m"
+alias gca="git commit -a -m"
+alias gp="git push origin HEAD"
+alias gpu="git pull origin"
+alias gst="git status"
+alias glog="git log --graph --topo-order --pretty='%w(100,0,6)%C(yellow)%h%C(bold)%C(black)%d %C(cyan)%ar %C(green)%an%n%C(bold)%C(white)%s %N' --abbrev-commit"
+alias gdiff="git diff"
+alias gco="git checkout"
+alias gb="git branch"
+alias gba="git branch -a"
+alias gadd="git add"
+alias ga="git add -p"
+alias gcoall="git checkout -- ."   # discards ALL unstaged changes in the repo
+alias gr="git remote"
+alias gre="git reset"
+
+# --- Docker ---
+alias dco="docker compose"
+alias dps="docker ps"
+alias dpa="docker ps -a"
+alias dl="docker ps -l -q"
+alias dx="docker exec -it"
+
 
 listening() {
   lsof -iTCP -sTCP:LISTEN -n -P | awk 'NR>1{print $1, $2, $9}' | sort -t: -k2 -n | \
